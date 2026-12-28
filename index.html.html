@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseReport — Student Check-In to Report Tool</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font for clean K-12 educator readability -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Smooth micro-transitions and accessible focus rings */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-transition {
+      transition: all 0.2s ease;
+    }
+    .fade-in {
+      animation: fadeIn 0.22s ease-out;
+    }
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    /* Custom scrollbar for report preview */
+    pre::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    pre::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Sticky Navigation Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <!-- App Title & Subtitle -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Inline SVG Pulse Logo -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l2.5-6 4 12 2.5-6H21" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-tight">
+            PulseReport
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">
+            K–12 Weekly Check-In &amp; Leadership Brief
+          </p>
+        </div>
+      </div>
+
+      <!-- View Switcher & Global Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <nav class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200" role="tablist" aria-label="View switcher">
+          <button
+            id="tab-checkin"
+            role="tab"
+            aria-selected="false"
+            onclick="switchView('checkin')"
+            class="tab-transition px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900"
+          >
+            Student Check-In
+          </button>
+          <button
+            id="tab-dashboard"
+            role="tab"
+            aria-selected="true"
+            onclick="switchView('dashboard')"
+            class="tab-transition px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-brand-700 shadow-sm"
+          >
+            Educator Dashboard
+          </button>
+        </nav>
+
+        <button
+          id="header-report-btn"
+          onclick="openReportModal()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>One-Click Summary Report</span>
+        </button>
+
+        <button
+          id="reset-demo-btn"
+          onclick="openResetConfirm()"
+          title="Restore the original 18 sample student check-ins"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs sm:text-sm font-medium transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span class="hidden sm:inline">Reset Demo Data</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating Toast / Notification Banner -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- ========================================================= -->
+    <!-- VIEW 1: STUDENT CHECK-IN FORM                             -->
+    <!-- ========================================================= -->
+    <section id="view-checkin" class="hidden fade-in max-w-2xl mx-auto">
+      <!-- Success banner shown immediately after submission -->
+      <div
+        id="checkin-success-banner"
+        class="hidden mb-6 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-emerald-900">Check-in submitted!</p>
+            <p id="checkin-success-detail" class="text-xs text-emerald-700 mt-0.5">
+              Your response was saved, auto-tagged, and added to the live Educator Dashboard.
+            </p>
+          </div>
+        </div>
+        <button
+          onclick="switchView('dashboard')"
+          class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0 transition cursor-pointer"
+        >
+          View Educator Dashboard &rarr;
+        </button>
+      </div>
+
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-gradient-to-r from-brand-600 to-indigo-500 px-6 py-6 text-white">
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-white/15 text-xs font-medium mb-2">
+            Takes ~60 seconds
+          </span>
+          <h2 class="text-xl sm:text-2xl font-bold">Weekly Student Check-In</h2>
+          <p class="text-sm text-indigo-100 mt-1">
+            Share how your week is going so your teacher can celebrate wins and offer support early.
+          </p>
+        </div>
+
+        <form id="checkin-form" onsubmit="handleCheckinSubmit(event)" class="p-6 space-y-6">
+          <!-- Name & Class Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="student-name" class="block text-sm font-semibold text-slate-800 mb-1.5">
+                Student Name or Initials <span class="text-slate-400 font-normal">(Optional)</span>
+              </label>
+              <input
+                type="text"
+                id="student-name"
+                placeholder="Defaults to Anonymous Student"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+              />
+            </div>
+            <div>
+              <label for="student-class" class="block text-sm font-semibold text-slate-800 mb-1.5">
+                Class / Period
+              </label>
+              <select
+                id="student-class"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+              >
+                <option value="Grade 7 - Math">Grade 7 - Math</option>
+                <option value="Grade 8 - Science">Grade 8 - Science</option>
+                <option value="Grade 10 - ELA">Grade 10 - ELA</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Mood / Confidence Selector (1–5) -->
+          <div>
+            <label class="block text-sm font-semibold text-slate-800 mb-2">
+              How confident are you feeling in class this week? <span class="text-rose-500">*</span>
+            </label>
+            <div id="mood-selector" class="grid grid-cols-5 gap-2 sm:gap-3" role="radiogroup" aria-label="Confidence level from 1 to 5">
+              <!-- Generated by JS for clean selection state -->
+            </div>
+            <p id="mood-error" class="hidden text-xs text-rose-600 mt-1.5 font-medium">
+              Please select a confidence level from 1 to 5.
+            </p>
+          </div>
+
+          <!-- Prompt 1 -->
+          <div>
+            <label for="prompt-well" class="block text-sm font-semibold text-slate-800 mb-1.5">
+              1. What went well this week? <span class="text-rose-500">*</span>
+            </label>
+            <textarea
+              id="prompt-well"
+              rows="2"
+              required
+              placeholder="e.g., I finally understood multi-step equations and helped my lab partner."
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            ></textarea>
+          </div>
+
+          <!-- Prompt 2 -->
+          <div>
+            <label for="prompt-stuck" class="block text-sm font-semibold text-slate-800 mb-1.5">
+              2. Where did you get stuck? <span class="text-rose-500">*</span>
+            </label>
+            <textarea
+              id="prompt-stuck"
+              rows="2"
+              required
+              placeholder="e.g., The homework instructions felt confusing, or I fell behind on the worksheet."
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            ></textarea>
+          </div>
+
+          <!-- Prompt 3 -->
+          <div>
+            <label for="prompt-goal" class="block text-sm font-semibold text-slate-800 mb-1.5">
+              3. What goal are you working on? <span class="text-rose-500">*</span>
+            </label>
+            <textarea
+              id="prompt-goal"
+              rows="2"
+              required
+              placeholder="e.g., Ask one clarifying question during class before the quiz on Friday."
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            ></textarea>
+          </div>
+
+          <div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-100">
+            <p class="text-xs text-slate-500">
+              Demo tip: Try mentioning words like <em>"lost"</em>, <em>"overwhelmed"</em>, or picking mood <strong>1–2</strong> to test auto-flagging.
+            </p>
+            <button
+              type="submit"
+              class="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer shrink-0"
+            >
+              Submit Check-In
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: EDUCATOR / LEADER DASHBOARD                       -->
+    <!-- ========================================================= -->
+    <section id="view-dashboard" class="fade-in space-y-6">
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Check-Ins</p>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-brand-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </span>
+          </div>
+          <p id="kpi-total" class="text-3xl font-extrabold text-slate-900 mt-2">0</p>
+          <p class="text-xs text-slate-500 mt-1">Roster size: <span class="font-semibold text-slate-700">28 students</span></p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Avg Confidence</p>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </span>
+          </div>
+          <p class="text-3xl font-extrabold text-slate-900 mt-2">
+            <span id="kpi-avg">0.0</span><span class="text-base font-medium text-slate-400"> / 5.0</span>
+          </p>
+          <p id="kpi-avg-label" class="text-xs text-slate-500 mt-1">Calculating trend…</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Flagged: Needs Support</p>
+            <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </span>
+          </div>
+          <p id="kpi-flagged" class="text-3xl font-extrabold text-rose-600 mt-2">0</p>
+          <p class="text-xs text-slate-500 mt-1">Unreviewed alerts (low mood / keywords)</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Response Rate</p>
+            <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+            </span>
+          </div>
+          <p id="kpi-rate" class="text-3xl font-extrabold text-slate-900 mt-2">0%</p>
+          <div class="w-full bg-slate-100 rounded-full h-2 mt-2 overflow-hidden">
+            <div id="kpi-rate-bar" class="bg-sky-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Themes Breakdown & Summary Toggle Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Automatic Theme Grouping (Clickable) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+          <div class="flex items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Automatic Theme Grouping</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Rule-based keyword tagging. Click any theme to filter the table.</p>
+            </div>
+            <button
+              id="clear-theme-btn"
+              onclick="setThemeFilter('All')"
+              class="hidden text-xs font-semibold text-brand-600 hover:text-brand-700 cursor-pointer shrink-0"
+            >
+              Clear
+            </button>
+          </div>
+          <div id="theme-bars" class="space-y-3 flex-1">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </div>
+
+        <!-- Optional AI-Summary Toggle Panel -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-base font-bold text-slate-900">Executive Snapshot</h2>
+                <span
+                  id="summary-mode-badge"
+                  class="hidden inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200"
+                >
+                  Demo Mode — No API Key Required
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">Switch between structured rules and a narrative leadership brief.</p>
+            </div>
+
+            <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto">
+              <button
+                id="mode-rule-btn"
+                onclick="setSummaryMode('rule')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer"
+              >
+                Rule-Based Summary
+              </button>
+              <button
+                id="mode-ai-btn"
+                onclick="setSummaryMode('ai')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer"
+              >
+                AI Narrative Summary
+              </button>
+            </div>
+          </div>
+
+          <div
+            id="summary-panel-body"
+            class="flex-1 rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700 leading-relaxed space-y-3"
+          >
+            <!-- Populated dynamically by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- "Needs Support" Queue -->
+      <div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
+        <div class="bg-rose-50/70 px-5 py-4 border-b border-rose-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0"></span>
+            <div>
+              <h2 class="text-base font-bold text-slate-900">
+                "Needs Support" Queue
+                <span id="queue-count-pill" class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">
+                  0
+                </span>
+              </h2>
+              <p class="text-xs text-slate-600">
+                Flags low confidence (1–2/5) or concerning keywords: <em>lost, overwhelmed, anxious, behind, stressed, confused, alone, hard, give up, can't</em>.
+              </p>
+            </div>
+          </div>
+          <button
+            onclick="setStatusFilter('Needs Support')"
+            class="text-xs font-semibold text-rose-700 hover:text-rose-800 underline underline-offset-2 self-start sm:self-auto cursor-pointer"
+          >
+            Filter table to Needs Support
+          </button>
+        </div>
+
+        <div id="support-queue" class="p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+
+      <!-- Searchable / Filterable Student Responses Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-200 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Student Responses</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Showing <span id="filtered-count" class="font-semibold text-slate-700">0</span> of
+                <span id="total-count-sub" class="font-semibold text-slate-700">0</span> entries
+              </p>
+            </div>
+            <button
+              onclick="clearAllFilters()"
+              class="text-xs font-semibold text-brand-600 hover:text-brand-700 self-start sm:self-auto cursor-pointer"
+            >
+              Reset All Filters
+            </button>
+          </div>
+
+          <!-- Search & Dropdown Filters -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="relative">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z" />
+              </svg>
+              <input
+                type="text"
+                id="search-input"
+                oninput="handleSearchChange(this.value)"
+                placeholder="Search name, notes, themes…"
+                class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+
+            <select
+              id="filter-theme"
+              onchange="setThemeFilter(this.value)"
+              aria-label="Filter by theme"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              <option value="All">All Themes</option>
+              <option value="Workload / Pacing">Workload / Pacing</option>
+              <option value="Group Work">Group Work</option>
+              <option value="Clarity / Instructions">Clarity / Instructions</option>
+              <option value="Personal / Confidence">Personal / Confidence</option>
+              <option value="Tech / Resources">Tech / Resources</option>
+            </select>
+
+            <select
+              id="filter-mood"
+              onchange="setMoodFilter(this.value)"
+              aria-label="Filter by mood"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              <option value="All">All Confidence Levels</option>
+              <option value="Low">1–2 (Low / Struggling)</option>
+              <option value="Neutral">3 (Okay / Neutral)</option>
+              <option value="High">4–5 (Good / Confident)</option>
+            </select>
+
+            <select
+              id="filter-status"
+              onchange="setStatusFilter(this.value)"
+              aria-label="Filter by support status"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Needs Support">Needs Support</option>
+              <option value="Reviewed">Reviewed</option>
+              <option value="On Track">On Track (Unflagged)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Responsive Table Container (Desktop) -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th class="px-5 py-3.5">Student &amp; Class</th>
+                <th class="px-4 py-3.5">Confidence</th>
+                <th class="px-4 py-3.5">Went Well / Got Stuck / Goal</th>
+                <th class="px-4 py-3.5">Auto-Tags</th>
+                <th class="px-4 py-3.5">Status</th>
+                <th class="px-5 py-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="responses-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated dynamically by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Stacked Cards Container -->
+        <div id="responses-mobile" class="md:hidden divide-y divide-slate-100 p-3 space-y-3">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="table-empty-state" class="hidden py-12 px-4 text-center">
+          <p class="text-sm font-semibold text-slate-700">No student check-ins match your current filters.</p>
+          <p class="text-xs text-slate-500 mt-1">Try clearing the search box or resetting filters.</p>
+          <button
+            onclick="clearAllFilters()"
+            class="mt-4 px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 cursor-pointer"
+          >
+            Reset Filters
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- BUILD TRANSPARENCY FOOTER ("HOW THIS WAS BUILT")          -->
+  <!-- ========================================================= -->
+  <footer class="mt-10 border-t border-slate-200 bg-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <button
+        id="transparency-toggle"
+        onclick="toggleTransparencyDrawer()"
+        aria-expanded="false"
+        class="w-full flex items-center justify-between py-2 text-left cursor-pointer group"
+      >
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center group-hover:bg-brand-50 group-hover:text-brand-600 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+          <div>
+            <p class="text-sm font-semibold text-slate-900">How This Was Built — Transparency &amp; Data Privacy</p>
+            <p class="text-xs text-slate-500">Click to expand build notes, tools used, and sample-data confirmation.</p>
+          </div>
+        </div>
+        <svg id="transparency-chevron" class="w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      <div id="transparency-drawer" class="hidden pt-4 pb-2 border-t border-slate-100 mt-2 fade-in">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 text-xs text-slate-600">
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+            <h3 class="font-bold text-slate-900 mb-2">What I Personally Built &amp; Debugged</h3>
+            <ul class="list-disc pl-4 space-y-1.5">
+              <li><em>[Edit: e.g., Tested check-in submission flow and fixed empty mood validation]</em></li>
+              <li><em>[Edit: e.g., Adjusted theme keyword matching rules to prevent false flags]</em></li>
+              <li><em>[Edit: e.g., Verified responsive table-to-card layout on mobile viewport]</em></li>
+            </ul>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+            <h3 class="font-bold text-slate-900 mb-2">What AI Drafted</h3>
+            <ul class="list-disc pl-4 space-y-1.5">
+              <li><em>[Edit: e.g., Initial single-file HTML/Tailwind layout and color palette]</em></li>
+              <li><em>[Edit: e.g., 18 fake K–12 sample student check-in entries]</em></li>
+              <li><em>[Edit: e.g., Markdown report template and Demo Mode narrative builder]</em></li>
+            </ul>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+            <h3 class="font-bold text-slate-900 mb-2">Tools Used</h3>
+            <div class="flex flex-wrap gap-1.5 mt-1">
+              <span class="px-2 py-1 rounded-md bg-white border border-slate-200 font-medium text-slate-700">HTML5</span>
+              <span class="px-2 py-1 rounded-md bg-white border border-slate-200 font-medium text-slate-700">Tailwind CSS (CDN)</span>
+              <span class="px-2 py-1 rounded-md bg-white border border-slate-200 font-medium text-slate-700">Vanilla JavaScript</span>
+              <span class="px-2 py-1 rounded-md bg-white border border-slate-200 font-medium text-slate-700">localStorage</span>
+            </div>
+            <p class="mt-2.5 text-slate-500">Zero build step required. Deploys statically to Vercel, Netlify, or Render.</p>
+          </div>
+
+          <div class="bg-emerald-50/70 rounded-xl p-4 border border-emerald-200">
+            <h3 class="font-bold text-emerald-900 mb-2">Data Privacy Note</h3>
+            <p class="text-emerald-800 leading-relaxed">
+              All pre-seeded records are <strong>100% fake/sample K–12 data</strong>. Any new check-ins you submit are stored <strong>locally in your browser's localStorage</strong> and never sent to an external server or third-party API.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: ONE-CLICK SUMMARY REPORT                           -->
+  <!-- ========================================================= -->
+  <div id="report-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[88vh] flex flex-col fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">One-Click Leadership Summary Report</h2>
+          <p class="text-xs text-slate-500">Live Markdown/text brief generated from the current dataset.</p>
+        </div>
+        <button
+          onclick="closeReportModal()"
+          aria-label="Close modal"
+          class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto flex-1 bg-slate-50">
+        <pre
+          id="report-markdown-content"
+          class="bg-white border border-slate-200 rounded-xl p-4 text-xs sm:text-sm font-mono text-slate-800 whitespace-pre-wrap leading-relaxed"
+        ></pre>
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white rounded-b-2xl">
+        <p class="text-xs text-slate-500">Ready to paste into Slack, Google Docs, or a principal's weekly email.</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="copy-report-btn"
+            onclick="copyReportToClipboard()"
+            class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition cursor-pointer"
+          >
+            Copy to Clipboard
+          </button>
+          <button
+            onclick="downloadReportMarkdown()"
+            class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          >
+            Download .md File
+          </button>
+          <button
+            onclick="closeReportModal()"
+            class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: CUSTOM RESET CONFIRMATION (NO native confirm())    -->
+  <!-- ========================================================= -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 fade-in">
+      <h3 class="text-base font-bold text-slate-900">Reset Demo Data?</h3>
+      <p class="text-sm text-slate-600 mt-2">
+        This will restore the original 18 sample K–12 student check-ins and clear any custom entries or review statuses stored in your browser.
+      </p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button
+          onclick="closeResetConfirm()"
+          class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          onclick="confirmResetDemoData()"
+          class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-sm font-semibold text-white cursor-pointer"
+        >
+          Yes, Reset Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION LOGIC (VANILLA JS + LOCALSTORAGE)             -->
+  <!-- ========================================================= -->
+  <script>
+    const STORAGE_KEY = 'pulsereport_k12_checkins_v1';
+    const ROSTER_SIZE = 28;
+
+    // Theme keyword rules
+    const THEME_RULES = {
+      'Workload / Pacing': [
+        'homework', 'behind', 'time', 'fast', 'quiz', 'test', 'deadline', 'packet',
+        'pacing', 'amount', 'long', 'rush', 'workload', 'catch up', 'overwhelmed', 'pages'
+      ],
+      'Group Work': [
+        'group', 'partner', 'team', 'share', 'lab partner', 'talk', 'alone',
+        'everyone', 'teammates', 'presentation', 'together'
+      ],
+      'Clarity / Instructions': [
+        'confused', 'confusing', 'instructions', 'directions', 'unclear', 'explain',
+        'understand', 'lost', 'rubric', 'example', 'question', 'steps', 'what to do'
+      ],
+      'Personal / Confidence': [
+        'anxious', 'stressed', 'nervous', 'confident', 'proud', 'shy', 'give up',
+        "can't", 'scared', 'hard', 'believe', 'focus', 'tired', 'energy'
+      ],
+      'Tech / Resources': [
+        'laptop', 'chromebook', 'wifi', 'slides', 'canvas', 'login', 'broken',
+        'calculator', 'video', 'app', 'charger', 'portal', 'upload', 'link'
+      ]
+    };
+
+    // Keywords that trigger "Needs Support" even if mood is 3+
+    const SUPPORT_KEYWORDS = [
+      'lost', 'overwhelmed', 'anxious', 'behind', 'stressed',
+      'confused', 'alone', 'hard', 'give up', "can't"
+    ];
+
+    const MOOD_META = {
+      1: { label: 'Struggling', emoji: '😫', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200' },
+      2: { label: 'Uneasy', emoji: '😟', bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
+      3: { label: 'Okay', emoji: '😐', bg: 'bg-slate-100', text: 'text-slate-700', border: 'border-slate-200' },
+      4: { label: 'Good', emoji: '🙂', bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
+      5: { label: 'Confident', emoji: '🤩', bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200' },
+    };
+
+    // 18 Realistic Pre-Seeded K–12 Sample Check-Ins
+    function getSeedData() {
+      return [
+        {
+          id: 'seed-01',
+          name: 'Maya R.',
+          className: 'Grade 7 - Math',
+          date: '2026-12-28',
+          mood: 2,
+          well: 'I remembered how to graph slope-intercept form during the warm-up.',
+          stuck: 'I got really overwhelmed by the multi-step word problems packet and feel behind.',
+          goal: 'Attend Tuesday tutoring after school to catch up on the last two lessons.',
+          reviewed: false
+        },
+        {
+          id: 'seed-02',
+          name: 'Jayden T.',
+          className: 'Grade 8 - Science',
+          date: '2026-12-28',
+          mood: 4,
+          well: 'Our team finished the volcano density lab ahead of time.',
+          stuck: 'The lab report rubric instructions were a little unclear on the conclusion section.',
+          goal: 'Ask one clarifying question before starting the next lab.',
+          reviewed: false
+        },
+        {
+          id: 'seed-03',
+          name: 'Anonymous Student',
+          className: 'Grade 10 - ELA',
+          date: '2026-12-28',
+          mood: 1,
+          well: 'I liked the class discussion about the short story ending.',
+          stuck: 'I feel totally lost writing the thesis statement and stressed about the essay deadline.',
+          goal: 'Outline my introduction paragraph tonight.',
+          reviewed: false
+        },
+        {
+          id: 'seed-04',
+          name: 'Elena M.',
+          className: 'Grade 7 - Math',
+          date: '2026-12-28',
+          mood: 5,
+          well: 'Scored 100% on the quick check quiz and helped my partner with fractions.',
+          stuck: 'Sometimes the Chromebook calculator app freezes when we switch tabs.',
+          goal: 'Try the bonus challenge problems at the end of the sheet.',
+          reviewed: false
+        },
+        {
+          id: 'seed-05',
+          name: 'Liam K.',
+          className: 'Grade 8 - Science',
+          date: '2026-12-27',
+          mood: 3,
+          well: 'Watching the video on cell mitosis helped me remember the phases.',
+          stuck: 'My group partner did not talk much so I felt like I did the slides alone.',
+          goal: 'Divide roles at the start of group work next time.',
+          reviewed: false
+        },
+        {
+          id: 'seed-06',
+          name: 'Sofia G.',
+          className: 'Grade 10 - ELA',
+          date: '2026-12-27',
+          mood: 4,
+          well: 'Finished reading all assigned chapters and took good margin notes.',
+          stuck: 'Had trouble finding the right link on Canvas to upload my draft.',
+          goal: 'Submit my rough draft two days before the deadline.',
+          reviewed: false
+        },
+        {
+          id: 'seed-07',
+          name: 'Devon B.',
+          className: 'Grade 7 - Math',
+          date: '2026-12-27',
+          mood: 2,
+          well: 'I stayed focused during the first 20 minutes of notes.',
+          stuck: 'The homework pacing feels too fast and I feel confused when we skip steps.',
+          goal: 'Check my answers with an example from the board before packing up.',
+          reviewed: false
+        },
+        {
+          id: 'seed-08',
+          name: 'Chloe W.',
+          className: 'Grade 8 - Science',
+          date: '2026-12-27',
+          mood: 5,
+          well: 'Presented our poster clearly to the class without reading off the cards.',
+          stuck: 'Nothing major this week, just needed extra time on the diagram labels.',
+          goal: 'Help my teammate study for the unit quiz.',
+          reviewed: false
+        },
+        {
+          id: 'seed-09',
+          name: 'Noah P.',
+          className: 'Grade 10 - ELA',
+          date: '2026-12-26',
+          mood: 3,
+          well: 'Got better at spotting irony in the dialogue.',
+          stuck: 'It is hard to stay focused when I am tired during 1st period.',
+          goal: 'Go to bed 30 minutes earlier on school nights.',
+          reviewed: false
+        },
+        {
+          id: 'seed-10',
+          name: 'Aaliyah D.',
+          className: 'Grade 7 - Math',
+          date: '2026-12-26',
+          mood: 4,
+          well: 'Worked well with my table group on the station rotation.',
+          stuck: 'I got stuck on one negative exponent question at the end.',
+          goal: 'Keep doing practice problems until they feel automatic.',
+          reviewed: false
+        },
+        {
+          id: 'seed-11',
+          name: 'Marcus H.',
+          className: 'Grade 8 - Science',
+          date: '2026-12-26',
+          mood: 1,
+          well: 'I showed up every day and finished the warm-ups.',
+          stuck: "I can't get my wifi login to work on the school laptop and I feel like I should give up on this project.",
+          goal: 'Ask the teacher or tech desk for a loaner Chromebook.',
+          reviewed: false
+        },
+        {
+          id: 'seed-12',
+          name: 'Priya S.',
+          className: 'Grade 10 - ELA',
+          date: '2026-12-26',
+          mood: 5,
+          well: 'Peer review feedback made my essay argument much stronger.',
+          stuck: 'Just wanted a few more minutes to polish my closing sentence.',
+          goal: 'Practice reading my draft out loud for flow.',
+          reviewed: false
+        },
+        {
+          id: 'seed-13',
+          name: 'Ethan C.',
+          className: 'Grade 7 - Math',
+          date: '2026-12-25',
+          mood: 3,
+          well: 'I understood the graphing examples we did together.',
+          stuck: 'The directions on page 42 were confusing until someone explained it.',
+          goal: 'Raise my hand faster when instructions feel unclear.',
+          reviewed: false
+        },
+        {
+          id: 'seed-14',
+          name: 'Zoe L.',
+          className: 'Grade 8 - Science',
+          date: '2026-12-25',
+          mood: 2,
+          well: 'Liked seeing the microscope slides.',
+          stuck: 'I feel anxious speaking in front of my group during presentations.',
+          goal: 'Volunteer to read one slide with my partner next week.',
+          reviewed: true
+        },
+        {
+          id: 'seed-15',
+          name: 'Gabriel N.',
+          className: 'Grade 10 - ELA',
+          date: '2026-12-25',
+          mood: 4,
+          well: 'My group had great ideas for the character analysis chart.',
+          stuck: 'Running out of time to write down all the text evidence.',
+          goal: 'Highlight quotes as I read instead of waiting until the end.',
+          reviewed: false
+        },
+        {
+          id: 'seed-16',
+          name: 'Hannah J.',
+          className: 'Grade 7 - Math',
+          date: '2026-12-24',
+          mood: 4,
+          well: 'Finished the weekly homework early with no missing problems.',
+          stuck: 'Had to borrow a charger because my laptop battery died.',
+          goal: 'Keep my Chromebook charged every night.',
+          reviewed: false
+        },
+        {
+          id: 'seed-17',
+          name: 'Anonymous Student',
+          className: 'Grade 8 - Science',
+          date: '2026-12-24',
+          mood: 3,
+          well: 'I remembered all the lab safety rules.',
+          stuck: 'Sometimes the amount of vocabulary words feels a bit long.',
+          goal: 'Make flashcards before the Friday quiz.',
+          reviewed: false
+        },
+        {
+          id: 'seed-18',
+          name: 'Lucas V.',
+          className: 'Grade 10 - ELA',
+          date: '2026-12-24',
+          mood: 5,
+          well: 'Felt really confident sharing my theme interpretation in class.',
+          stuck: 'No big blockers this week—excited for the next unit.',
+          goal: 'Help lead our small-group discussion next week.',
+          reviewed: false
+        }
+      ];
+    }
+
+    // Application State
+    let checkins = [];
+    let selectedMood = null;
+    let summaryMode = 'rule'; // 'rule' | 'ai'
+    let filters = {
+      search: '',
+      theme: 'All',
+      mood: 'All',
+      status: 'All'
+    };
+
+    // Load or seed localStorage
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            checkins = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not read localStorage, falling back to seed data.', e);
+      }
+      checkins = getSeedData();
+      saveData();
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(checkins));
+      } catch (e) {
+        console.warn('Could not save to localStorage.', e);
+      }
+    }
+
+    // Analyze an entry for auto-tags and support flags
+    function analyzeEntry(entry) {
+      const combined = `${entry.well} ${entry.stuck} ${entry.goal}`.toLowerCase();
+      const themes = [];
+
+      for (const [themeName, keywords] of Object.entries(THEME_RULES)) {
+        if (keywords.some((kw) => combined.includes(kw))) {
+          themes.push(themeName);
+        }
+      }
+      if (themes.length === 0) {
+        themes.push('Personal / Confidence');
+      }
+
+      const reasons = [];
+      if (Number(entry.mood) <= 2) {
+        reasons.push(`Low Confidence (${entry.mood}/5)`);
+      }
+
+      const matchedKeywords = SUPPORT_KEYWORDS.filter((kw) => combined.includes(kw));
+      matchedKeywords.forEach((kw) => {
+        reasons.push(`Keyword: ${kw}`);
+      });
+
+      const isFlagged = reasons.length > 0;
+      return { themes, isFlagged, reasons };
+    }
+
+    // Escape HTML to prevent XSS from user input
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // View Switching
+    function switchView(viewName) {
+      const checkinSec = document.getElementById('view-checkin');
+      const dashSec = document.getElementById('view-dashboard');
+      const tabCheckin = document.getElementById('tab-checkin');
+      const tabDash = document.getElementById('tab-dashboard');
+
+      if (viewName === 'checkin') {
+        checkinSec.classList.remove('hidden');
+        dashSec.classList.add('hidden');
+        tabCheckin.classList.add('bg-white', 'text-brand-700', 'shadow-sm');
+        tabCheckin.classList.remove('text-slate-600');
+        tabCheckin.setAttribute('aria-selected', 'true');
+
+        tabDash.classList.remove('bg-white', 'text-brand-700', 'shadow-sm');
+        tabDash.classList.add('text-slate-600');
+        tabDash.setAttribute('aria-selected', 'false');
+      } else {
+        dashSec.classList.remove('hidden');
+        checkinSec.classList.add('hidden');
+        tabDash.classList.add('bg-white', 'text-brand-700', 'shadow-sm');
+        tabDash.classList.remove('text-slate-600');
+        tabDash.setAttribute('aria-selected', 'true');
+
+        tabCheckin.classList.remove('bg-white', 'text-brand-700', 'shadow-sm');
+        tabCheckin.classList.add('text-slate-600');
+        tabCheckin.setAttribute('aria-selected', 'false');
+        renderDashboard();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Render Mood Selector Buttons on Check-In Form
+    function renderMoodSelector() {
+      const container = document.getElementById('mood-selector');
+      container.innerHTML = [1, 2, 3, 4, 5]
+        .map((val) => {
+          const meta = MOOD_META[val];
+          const active = selectedMood === val;
+          return `
+            <button
+              type="button"
+              role="radio"
+              aria-checked="${active}"
+              onclick="selectMood(${val})"
+              class="flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-2xl border-2 transition cursor-pointer ${
+                active
+                  ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-500/20 scale-[1.02]'
+                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+              }"
+            >
+              <span class="text-2xl sm:text-3xl mb-1">${meta.emoji}</span>
+              <span class="text-xs font-bold text-slate-900">${val}</span>
+              <span class="text-[10px] sm:text-xs text-slate-500 font-medium text-center leading-tight">${meta.label}</span>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function selectMood(val) {
+      selectedMood = val;
+      document.getElementById('mood-error').classList.add('hidden');
+      renderMoodSelector();
+    }
+
+    // Handle Student Check-In Submission
+    function handleCheckinSubmit(e) {
+      e.preventDefault();
+      if (!selectedMood) {
+        document.getElementById('mood-error').classList.remove('hidden');
+        return;
+      }
+
+      const nameInput = document.getElementById('student-name').value.trim();
+      const className = document.getElementById('student-class').value;
+      const well = document.getElementById('prompt-well').value.trim();
+      const stuck = document.getElementById('prompt-stuck').value.trim();
+      const goal = document.getElementById('prompt-goal').value.trim();
+
+      const today = new Date().toISOString().split('T')[0];
+      const newEntry = {
+        id: 'entry-' + Date.now(),
+        name: nameInput || 'Anonymous Student',
+        className,
+        date: today,
+        mood: selectedMood,
+        well,
+        stuck,
+        goal,
+        reviewed: false
+      };
+
+      checkins.unshift(newEntry);
+      saveData();
+
+      const analysis = analyzeEntry(newEntry);
+      const banner = document.getElementById('checkin-success-banner');
+      const detail = document.getElementById('checkin-success-detail');
+      detail.textContent = `Saved for ${newEntry.name} (${analysis.themes.join(', ')})${
+        analysis.isFlagged ? ' — Auto-flagged for educator support.' : '.'
+      }`;
+      banner.classList.remove('hidden');
+
+      // Reset form
+      document.getElementById('checkin-form').reset();
+      selectedMood = null;
+      renderMoodSelector();
+
+      showToast(
+        `Check-in added for ${newEntry.name}!`,
+        analysis.isFlagged ? 'amber' : 'emerald',
+        true
+      );
+      renderDashboard();
+    }
+
+    // Toast Notification
+    function showToast(message, color = 'slate', showDashBtn = false) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colorClasses =
+        color === 'emerald'
+          ? 'bg-emerald-900 text-white border-emerald-700'
+          : color === 'amber'
+          ? 'bg-amber-900 text-white border-amber-700'
+          : 'bg-slate-900 text-white border-slate-700';
+
+      toast.className = `pointer-events-auto rounded-xl border px-4 py-3 shadow-lg flex items-center justify-between gap-3 text-xs sm:text-sm fade-in ${colorClasses}`;
+      toast.innerHTML = `
+        <span class="font-medium">${escapeHtml(message)}</span>
+        ${
+          showDashBtn
+            ? `<button onclick="switchView('dashboard')" class="underline font-semibold shrink-0 cursor-pointer">Dashboard</button>`
+            : ''
+        }
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.remove();
+      }, 4200);
+    }
+
+    // Render Complete Educator Dashboard
+    function renderDashboard() {
+      const enriched = checkins.map((entry) => ({
+        ...entry,
+        ...analyzeEntry(entry)
+      }));
+
+      // 1. KPIs
+      const total = enriched.length;
+      const avgMood =
+        total > 0 ? enriched.reduce((sum, item) => sum + Number(item.mood), 0) / total : 0;
+      const unreviewedFlagged = enriched.filter((item) => item.isFlagged && !item.reviewed);
+      const responseRate = Math.min(100, Math.round((total / ROSTER_SIZE) * 100));
+
+      document.getElementById('kpi-total').textContent = total;
+      document.getElementById('kpi-avg').textContent = avgMood.toFixed(1);
+      document.getElementById('kpi-avg-label').textContent =
+        avgMood >= 4.0
+          ? 'Strong class momentum'
+          : avgMood >= 3.0
+          ? 'Steady — check flagged items'
+          : 'Low — prioritize quick check-ins';
+      document.getElementById('kpi-flagged').textContent = unreviewedFlagged.length;
+      document.getElementById('kpi-rate').textContent = `${responseRate}%`;
+      document.getElementById('kpi-rate-bar').style.width = `${responseRate}%`;
+
+      // 2. Theme Counts & Bars
+      const themeCounts = {};
+      Object.keys(THEME_RULES).forEach((t) => (themeCounts[t] = 0));
+      enriched.forEach((item) => {
+        item.themes.forEach((t) => {
+          themeCounts[t] = (themeCounts[t] || 0) + 1;
+        });
+      });
+
+      const clearThemeBtn = document.getElementById('clear-theme-btn');
+      clearThemeBtn.classList.toggle('hidden', filters.theme === 'All');
+
+      const maxThemeCount = Math.max(1, ...Object.values(themeCounts));
+      document.getElementById('theme-bars').innerHTML = Object.entries(themeCounts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([theme, count]) => {
+          const pct = Math.round((count / maxThemeCount) * 100);
+          const isActive = filters.theme === theme;
+          return `
+            <button
+              onclick="setThemeFilter('${isActive ? 'All' : theme}')"
+              class="w-full text-left p-2.5 rounded-xl border transition cursor-pointer ${
+                isActive
+                  ? 'border-brand-500 bg-brand-50/70'
+                  : 'border-slate-100 hover:border-slate-300 hover:bg-slate-50'
+              }"
+            >
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="font-semibold ${isActive ? 'text-brand-700' : 'text-slate-800'}">${escapeHtml(theme)}</span>
+                <span class="font-bold text-slate-600">${count}</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  class="h-2 rounded-full transition-all duration-300 ${isActive ? 'bg-brand-600' : 'bg-indigo-400'}"
+                  style="width: ${pct}%"
+                ></div>
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+
+      // 3. Summary Toggle Panel
+      renderSummaryPanel(enriched, avgMood, unreviewedFlagged, themeCounts, responseRate);
+
+      // 4. Needs Support Queue
+      document.getElementById('queue-count-pill').textContent = unreviewedFlagged.length;
+      const queueContainer = document.getElementById('support-queue');
+      if (unreviewedFlagged.length === 0) {
+        queueContainer.innerHTML = `
+          <div class="col-span-full py-6 text-center">
+            <p class="text-sm font-semibold text-emerald-700">All flagged students have been reviewed!</p>
+            <p class="text-xs text-slate-500 mt-1">New low-confidence or keyword-flagged check-ins will appear here automatically.</p>
+          </div>
+        `;
+      } else {
+        queueContainer.innerHTML = unreviewedFlagged
+          .map((item) => {
+            const meta = MOOD_META[item.mood];
+            return `
+              <div class="rounded-xl border border-rose-200 bg-rose-50/40 p-4 flex flex-col justify-between gap-3">
+                <div>
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <p class="text-sm font-bold text-slate-900">${escapeHtml(item.name)}</p>
+                      <p class="text-[11px] text-slate-500 font-medium">${escapeHtml(item.className)} &bull; ${escapeHtml(item.date)}</p>
+                    </div>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${meta.bg} ${meta.text} ${meta.border}">
+                      ${meta.emoji} ${item.mood}/5
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5 mt-2.5">
+                    ${item.reasons
+                      .map(
+                        (r) =>
+                          `<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[10px] font-semibold">${escapeHtml(r)}</span>`
+                      )
+                      .join('')}
+                  </div>
+                  <p class="text-xs text-slate-700 mt-2.5 line-clamp-2">
+                    <span class="font-semibold text-slate-900">Stuck:</span> ${escapeHtml(item.stuck)}
+                  </p>
+                </div>
+                <div class="flex items-center gap-2 pt-2 border-t border-rose-100">
+                  <button
+                    onclick="filterToStudent('${escapeHtml(item.name)}')"
+                    class="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                  >
+                    Filter to Student
+                  </button>
+                  <button
+                    onclick="toggleReviewStatus('${item.id}')"
+                    class="flex-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    Mark Reviewed
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      // 5. Filtered Student Responses Table & Mobile Cards
+      renderResponsesTable(enriched);
+    }
+
+    function setSummaryMode(mode) {
+      summaryMode = mode;
+      const ruleBtn = document.getElementById('mode-rule-btn');
+      const aiBtn = document.getElementById('mode-ai-btn');
+      const badge = document.getElementById('summary-mode-badge');
+
+      if (mode === 'rule') {
+        ruleBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+        ruleBtn.classList.remove('text-slate-600');
+        aiBtn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+        aiBtn.classList.add('text-slate-600');
+        badge.classList.add('hidden');
+      } else {
+        aiBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+        aiBtn.classList.remove('text-slate-600');
+        ruleBtn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+        ruleBtn.classList.add('text-slate-600');
+        badge.classList.remove('hidden');
+      }
+      renderDashboard();
+    }
+
+    function renderSummaryPanel(enriched, avgMood, unreviewedFlagged, themeCounts, responseRate) {
+      const sortedThemes = Object.entries(themeCounts).sort((a, b) => b[1] - a[1]);
+      const topTheme = sortedThemes[0]?.[0] || 'Workload / Pacing';
+      const topCount = sortedThemes[0]?.[1] || 0;
+      const secondTheme = sortedThemes[1]?.[0] || 'Clarity / Instructions';
+      const secondCount = sortedThemes[1]?.[1] || 0;
+
+      const body = document.getElementById('summary-panel-body');
+      if (summaryMode === 'rule') {
+        body.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-white rounded-lg p-3 border border-slate-200">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Primary Theme</p>
+              <p class="text-sm font-bold text-slate-900 mt-0.5">${escapeHtml(topTheme)} (${topCount} mentions)</p>
+            </div>
+            <div class="bg-white rounded-lg p-3 border border-slate-200">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Secondary Theme</p>
+              <p class="text-sm font-bold text-slate-900 mt-0.5">${escapeHtml(secondTheme)} (${secondCount} mentions)</p>
+            </div>
+          </div>
+          <ul class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-700">
+            <li><strong>Participation:</strong> ${enriched.length} of ${ROSTER_SIZE} students (${responseRate}%) submitted a check-in.</li>
+            <li><strong>Confidence Signal:</strong> Class average is <strong>${avgMood.toFixed(1)} / 5.0</strong> (${enriched.filter((x) => x.mood <= 2).length} low, ${enriched.filter((x) => x.mood === 3).length} neutral, ${enriched.filter((x) => x.mood >= 4).length} high).</li>
+            <li><strong>Action Needed:</strong> ${unreviewedFlagged.length} unreviewed student${unreviewedFlagged.length === 1 ? '' : 's'} remain in the Needs Support queue.</li>
+          </ul>
+        `;
+      } else {
+        const toneText =
+          avgMood >= 4
+            ? 'optimistic and energized'
+            : avgMood >= 3.2
+            ? 'moderately steady with pockets of friction'
+            : 'stretched and needing immediate instructional scaffolding';
+        body.innerHTML = `
+          <p class="text-sm text-slate-800">
+            <strong>Narrative Synthesis:</strong> Across <strong>${enriched.length} check-ins</strong> (${responseRate}% roster response rate), student sentiment is <strong>${toneText}</strong> at an average confidence of <strong>${avgMood.toFixed(1)}/5.0</strong>. The dominant friction points are <strong>${escapeHtml(topTheme)}</strong> (${topCount}) and <strong>${escapeHtml(secondTheme)}</strong> (${secondCount}), with <strong>${unreviewedFlagged.length} unreviewed student${unreviewedFlagged.length === 1 ? '' : 's'}</strong> currently flagged for timely follow-up.
+          </p>
+          <div class="bg-white rounded-lg p-3 border border-indigo-100">
+            <p class="text-xs font-bold text-brand-700 uppercase tracking-wider mb-1.5">Suggested Next-Day Teacher Moves</p>
+            <ol class="list-decimal pl-4 space-y-1 text-xs sm:text-sm text-slate-700">
+              <li>Open class with a 5-minute model/clarification addressing <strong>${escapeHtml(topTheme)}</strong>.</li>
+              <li>Schedule brief 1-on-1 check-ins with the <strong>${unreviewedFlagged.length} unreviewed flagged student(s)</strong> before the next graded checkpoint.</li>
+              <li>Pair high-confidence peers (mood 5) with students needing step-by-step reinforcement on <strong>${escapeHtml(secondTheme)}</strong>.</li>
+            </ol>
+          </div>
+        `;
+      }
+    }
+
+    function renderResponsesTable(enriched) {
+      const q = filters.search.trim().toLowerCase();
+      const filtered = enriched.filter((item) => {
+        if (filters.theme !== 'All' && !item.themes.includes(filters.theme)) return false;
+        if (filters.mood === 'Low' && item.mood > 2) return false;
+        if (filters.mood === 'Neutral' && item.mood !== 3) return false;
+        if (filters.mood === 'High' && item.mood < 4) return false;
+        if (filters.status === 'Needs Support' && !(item.isFlagged && !item.reviewed)) return false;
+        if (filters.status === 'Reviewed' && !item.reviewed) return false;
+        if (filters.status === 'On Track' && item.isFlagged) return false;
+        if (q) {
+          const hay = `${item.name} ${item.className} ${item.well} ${item.stuck} ${item.goal} ${item.themes.join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('filtered-count').textContent = filtered.length;
+      document.getElementById('total-count-sub').textContent = enriched.length;
+
+      const tbody = document.getElementById('responses-tbody');
+      const mobile = document.getElementById('responses-mobile');
+      const empty = document.getElementById('table-empty-state');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        mobile.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = filtered
+        .map((item) => {
+          const meta = MOOD_META[item.mood];
+          const statusBadge = item.reviewed
+            ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Reviewed</span>`
+            : item.isFlagged
+            ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Needs Support</span>`
+            : `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">On Track</span>`;
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition align-top">
+              <td class="px-5 py-4 whitespace-nowrap">
+                <p class="font-semibold text-slate-900">${escapeHtml(item.name)}</p>
+                <p class="text-xs text-slate-500">${escapeHtml(item.className)}</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(item.date)}</p>
+              </td>
+              <td class="px-4 py-4 whitespace-nowrap">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${meta.bg} ${meta.text} ${meta.border}">
+                  ${meta.emoji} ${item.mood}/5
+                </span>
+              </td>
+              <td class="px-4 py-4 max-w-md space-y-1 text-xs leading-relaxed">
+                <p><span class="font-semibold text-emerald-700">Well:</span> ${escapeHtml(item.well)}</p>
+                <p><span class="font-semibold text-rose-700">Stuck:</span> ${escapeHtml(item.stuck)}</p>
+                <p><span class="font-semibold text-brand-700">Goal:</span> ${escapeHtml(item.goal)}</p>
+              </td>
+              <td class="px-4 py-4">
+                <div class="flex flex-wrap gap-1.5 max-w-[190px]">
+                  ${item.themes
+                    .map(
+                      (t) =>
+                        `<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-medium border border-indigo-100">${escapeHtml(t)}</span>`
+                    )
+                    .join('')}
+                </div>
+              </td>
+              <td class="px-4 py-4 whitespace-nowrap">${statusBadge}</td>
+              <td class="px-5 py-4 whitespace-nowrap text-right">
+                <div class="inline-flex items-center gap-1.5">
+                  <button
+                    onclick="toggleReviewStatus('${item.id}')"
+                    class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                  >
+                    ${item.reviewed ? 'Unmark' : 'Mark Reviewed'}
+                  </button>
+                  <button
+                    onclick="deleteEntry('${item.id}')"
+                    title="Delete entry"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      mobile.innerHTML = filtered
+        .map((item) => {
+          const meta = MOOD_META[item.mood];
+          return `
+            <div class="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="font-bold text-slate-900 text-sm">${escapeHtml(item.name)}</p>
+                  <p class="text-xs text-slate-500">${escapeHtml(item.className)} &bull; ${escapeHtml(item.date)}</p>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border ${meta.bg} ${meta.text} ${meta.border}">
+                  ${meta.emoji} ${item.mood}/5
+                </span>
+              </div>
+              <div class="text-xs space-y-1 text-slate-700">
+                <p><span class="font-semibold text-emerald-700">Well:</span> ${escapeHtml(item.well)}</p>
+                <p><span class="font-semibold text-rose-700">Stuck:</span> ${escapeHtml(item.stuck)}</p>
+                <p><span class="font-semibold text-brand-700">Goal:</span> ${escapeHtml(item.goal)}</p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${item.themes
+                  .map(
+                    (t) =>
+                      `<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-medium">${escapeHtml(t)}</span>`
+                  )
+                  .join('')}
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                <button
+                  onclick="toggleReviewStatus('${item.id}')"
+                  class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  ${item.reviewed ? 'Unmark Reviewed' : 'Mark Reviewed'}
+                </button>
+                <button
+                  onclick="deleteEntry('${item.id}')"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // Filter Helpers
+    function handleSearchChange(val) {
+      filters.search = val;
+      renderDashboard();
+    }
+    function setThemeFilter(val) {
+      filters.theme = val;
+      document.getElementById('filter-theme').value = val;
+      renderDashboard();
+    }
+    function setMoodFilter(val) {
+      filters.mood = val;
+      document.getElementById('filter-mood').value = val;
+      renderDashboard();
+    }
+    function setStatusFilter(val) {
+      filters.status = val;
+      document.getElementById('filter-status').value = val;
+      renderDashboard();
+    }
+    function filterToStudent(name) {
+      filters.search = name;
+      document.getElementById('search-input').value = name;
+      renderDashboard();
+      document.getElementById('search-input').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    function clearAllFilters() {
+      filters = { search: '', theme: 'All', mood: 'All', status: 'All' };
+      document.getElementById('search-input').value = '';
+      document.getElementById('filter-theme').value = 'All';
+      document.getElementById('filter-mood').value = 'All';
+      document.getElementById('filter-status').value = 'All';
+      renderDashboard();
+    }
+
+    // Row Actions
+    function toggleReviewStatus(id) {
+      const idx = checkins.findIndex((c) => c.id === id);
+      if (idx !== -1) {
+        checkins[idx].reviewed = !checkins[idx].reviewed;
+        saveData();
+        renderDashboard();
+        showToast(
+          checkins[idx].reviewed ? 'Marked as reviewed.' : 'Returned to active status.',
+          'slate'
+        );
+      }
+    }
+
+    function deleteEntry(id) {
+      checkins = checkins.filter((c) => c.id !== id);
+      saveData();
+      renderDashboard();
+      showToast('Student check-in removed.', 'slate');
+    }
+
+    // Build Markdown Report Brief
+    function generateReportMarkdown() {
+      const enriched = checkins.map((e) => ({ ...e, ...analyzeEntry(e) }));
+      const total = enriched.length;
+      const avg = total > 0 ? (enriched.reduce((s, x) => s + Number(x.mood), 0) / total).toFixed(1) : '0.0';
+      const rate = Math.min(100, Math.round((total / ROSTER_SIZE) * 100));
+      const flagged = enriched.filter((x) => x.isFlagged && !x.reviewed);
+
+      const themeCounts = {};
+      Object.keys(THEME_RULES).forEach((t) => (themeCounts[t] = 0));
+      enriched.forEach((item) => item.themes.forEach((t) => (themeCounts[t] = (themeCounts[t] || 0) + 1)));
+      const sortedThemes = Object.entries(themeCounts).sort((a, b) => b[1] - a[1]);
+
+      const today = new Date().toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+
+      let md = `# PulseReport — Weekly K–12 Check-In Brief\n`;
+      md += `**Generated:** ${today}\n\n`;
+      md += `## 1. Key Metrics\n`;
+      md += `- **Total Check-Ins:** ${total} / ${ROSTER_SIZE} students (${rate}% response rate)\n`;
+      md += `- **Average Confidence:** ${avg} / 5.0\n`;
+      md += `- **Unreviewed Flagged Students:** ${flagged.length}\n\n`;
+      md += `## 2. Top Themes\n`;
+      sortedThemes.forEach(([t, c]) => {
+        md += `- **${t}:** ${c} mention(s)\n`;
+      });
+      md += `\n## 3. Flagged Students Requiring Support (${flagged.length})\n`;
+      if (flagged.length === 0) {
+        md += `- All flagged entries have been reviewed.\n`;
+      } else {
+        flagged.forEach((f) => {
+          md += `- **${f.name}** (${f.className}, Mood ${f.mood}/5) — *${f.reasons.join(', ')}*\n`;
+          md += `  - Stuck: "${f.stuck}"\n`;
+        });
+      }
+      md += `\n## 4. Representative Student Quotes\n`;
+      enriched.slice(0, 3).forEach((q) => {
+        md += `- *"${q.well}"* — **${q.name}** (${q.mood}/5)\n`;
+      });
+      md += `\n## 5. Suggested Action Items\n`;
+      md += `1. Address **${sortedThemes[0][0]}** during the next whole-group mini-lesson.\n`;
+      md += `2. Complete quick 1-on-1 check-ins with the **${flagged.length} unreviewed flagged student(s)**.\n`;
+      md += `3. Follow up on tech/clarity blockers mentioned in this week's reflections.\n`;
+      return md;
+    }
+
+    function openReportModal() {
+      document.getElementById('report-markdown-content').textContent = generateReportMarkdown();
+      document.getElementById('report-modal').classList.remove('hidden');
+      document.getElementById('copy-report-btn').textContent = 'Copy to Clipboard';
+    }
+    function closeReportModal() {
+      document.getElementById('report-modal').classList.add('hidden');
+    }
+
+    // Reliable Clipboard Copy using execCommand fallback
+    function copyReportToClipboard() {
+      const text = document.getElementById('report-markdown-content').textContent;
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        document.getElementById('copy-report-btn').textContent = 'Copied!';
+        showToast('Report copied to clipboard!', 'emerald');
+      } catch (err) {
+        showToast('Copy failed — please select and copy manually.', 'amber');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function downloadReportMarkdown() {
+      const text = document.getElementById('report-markdown-content').textContent;
+      const blob = new Blob([text], { type: 'text/markdown;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pulsereport-brief-${new Date().toISOString().split('T')[0]}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Markdown report downloaded.', 'emerald');
+    }
+
+    // Reset Demo Data Modal
+    function openResetConfirm() {
+      document.getElementById('reset-modal').classList.remove('hidden');
+    }
+    function closeResetConfirm() {
+      document.getElementById('reset-modal').classList.add('hidden');
+    }
+    function confirmResetDemoData() {
+      checkins = getSeedData();
+      saveData();
+      clearAllFilters();
+      closeResetConfirm();
+      showToast('Demo data reset to original 18 check-ins.', 'emerald');
+    }
+
+    // Build Transparency Drawer Toggle
+    function toggleTransparencyDrawer() {
+      const drawer = document.getElementById('transparency-drawer');
+      const chevron = document.getElementById('transparency-chevron');
+      const btn = document.getElementById('transparency-toggle');
+      const isHidden = drawer.classList.contains('hidden');
+      drawer.classList.toggle('hidden');
+      chevron.classList.toggle('rotate-180', isHidden);
+      btn.setAttribute('aria-expanded', String(isHidden));
+    }
+
+    // Initialize App on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      renderMoodSelector();
+      renderDashboard();
+    });
+  </script>
+</body>
+</html>
